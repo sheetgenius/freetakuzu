@@ -1,0 +1,32 @@
+/* Games Nexus editorial styles. Each game supplies the root color-scheme. */
+.nexus-story {
+    --note-ink: light-dark(#182923, #e7efe8);
+    --note-soft: light-dark(#475b51, #b8cac0);
+    --note-link: light-dark(#0d5e47, #8fe2bb);
+    --note-rule: light-dark(#c9d5ca, #40584b);
+    box-sizing: border-box;
+    margin: 0 auto;
+    max-width: 48rem;
+    padding: clamp(1.5rem, 6vw, 4.5rem) clamp(1rem, 4vw, 2.5rem) 4rem;
+    color: var(--note-ink);
+    font: 1.0625rem/1.73 system-ui, sans-serif;
+    overflow-wrap: break-word;
+}
+.nexus-story *, .nexus-story *::before, .nexus-story *::after { box-sizing: border-box; }
+.nexus-story .nexus-mast { display: block; position: static; padding: 0 0 1.5rem; margin: 0 0 1.6rem; border: 0; border-bottom: 1px solid var(--note-rule); background: transparent; color: inherit; }
+.nexus-story .nexus-kicker { display: block; margin: 0 0 .7rem; color: var(--note-link); font: 700 .76rem/1.45 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+.nexus-story h1, .nexus-story h2 { color: inherit; font-family: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; text-wrap: balance; }
+.nexus-story h1 { margin: 0; font-weight: 650; font-size: clamp(2.15rem, 6.5vw, 4rem); line-height: 1.03; letter-spacing: -.035em; }
+.nexus-story h2 { margin: 2rem 0 .6rem; font-size: clamp(1.45rem, 4vw, 2.1rem); line-height: 1.18; font-weight: 650; letter-spacing: -.02em; }
+.nexus-story p, .nexus-story ul { margin: .85rem 0; }
+.nexus-story .nexus-deck { margin: 1rem 0 0; font: 1.18rem/1.55 Georgia, serif; color: var(--note-soft); }
+.nexus-story a { color: var(--note-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .19em; }
+.nexus-story a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 3px; }
+.nexus-story .nexus-related { margin-top: 2.4rem; border-top: 1px solid var(--note-rule); }
+.nexus-story .nexus-links { display: flex; flex-wrap: wrap; align-items: start; gap: .25rem 1rem; margin: .75rem 0; width: auto; }
+.nexus-story .nexus-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.nexus-story nexus-position { display: block; margin: 1.3rem 0 1.6rem; }
+
+.nexus-story details { border-block: 1px solid var(--note-rule); padding: .4rem 0; }
+.nexus-story summary { padding: .7rem 0; cursor: pointer; font-weight: 650; color: var(--note-link); }
+.nexus-story summary:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }

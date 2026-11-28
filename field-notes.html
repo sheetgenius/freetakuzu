@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>When two rows almost match · Free Takuzu Field Notes</title>
+  <meta name="description" content="Two empty squares, one of each digit to place. A finished row elsewhere on the board tells you which goes where.">
+  <link rel="canonical" href="https://freetakuzu.com/field-notes.html">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+  <link rel="stylesheet" href="/game-nexus/field-notes.css">
+  <style>
+    body { margin:0; background: var(--bg, Canvas); color: var(--text, CanvasText); font-family: system-ui, sans-serif; }
+    .story-bar { max-width: 72rem; margin: 0 auto; padding: .65rem clamp(.8rem,3vw,2rem); display:flex; gap:1rem; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border, GrayText); }
+    .story-bar a { font-weight:650; color:inherit; text-decoration:underline; text-underline-offset:.22em; }
+    .story-bar label { display:flex; gap:.5rem; align-items:center; font-size:.875rem; }
+    .story-bar select { min-height:44px; padding:0 .65rem; border:1px solid var(--border-strong,GrayText); border-radius:12px; font:inherit; background:var(--surface,Canvas); color:inherit; }
+  </style>
+  <script src="/analytics.js" defer></script>
+</head><body>
+  <nav class="story-bar" aria-label="Site"><a href="/">Play Takuzu</a><label>Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></nav>
+  <main><article class="nexus-story">
+    <header class="nexus-mast"><p class="nexus-kicker">Games Nexus · Field Notes</p>
+      <h1>When two rows almost match</h1><p class="nexus-deck">Two empty squares, one of each digit to place. A finished row elsewhere on the board tells you which goes where.</p>
+    </header>
+    <p>When Belgian puzzle publisher PeterFrank ran its Binairo in a newspaper in the summer of 2009, readers had only zeroes and ones to work with. According to the publisher, they wrote in when the puzzle disappeared that autumn. Try its third rule and you can feel how much work two symbols can do.</p>
+ <p>In a six-square row, three zeroes and three ones must fit without a run of three. A row can pass both tests and still spoil the puzzle. That happens when another row already has exactly that arrangement. <a href="https://peterfrank.be/Puzzles/frmBinairoStart.aspx">PeterFrank’s account and original rules</a></p>
+    <section aria-labelledby="setup"><h2 id="setup">The almost-twin rows</h2><p>These are rows two and five from a six-by-six board. Each end of row five already matches row two. Its middle squares need a zero and a one. Where does the one go?</p>
+      <nexus-position><script type="application/json">{
+  "caption": "Choose the empty square in row 5 that must contain a 1.",
+  "rows": [
+    "2",
+    "5"
+  ],
+  "columns": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F"
+  ],
+  "cells": [
+    "0",
+    "1",
+    "0",
+    "1",
+    "1",
+    "0",
+    "0",
+    "1",
+    "",
+    "",
+    "1",
+    "0"
+  ],
+  "choices": [
+    {
+      "index": 8,
+      "label": "C5",
+      "correct": true,
+      "feedback": "C5 takes 1 and D5 takes 0. Row 5 now differs from row 2 at both middle squares.",
+      "marks": {
+        "8": "1",
+        "9": "0"
+      }
+    },
+    {
+      "index": 9,
+      "label": "D5",
+      "correct": false,
+      "feedback": "With 1 at D5, C5 must be 0. Read the rows left to right. They would both be 010110."
+    }
+  ]
+}</script></nexus-position>
+      <noscript><p>Row 2 reads 010110. Row 5 reads 01__10. A one belongs in its third square so the rows differ.</p></noscript>
+    </section>
+    <section aria-labelledby="deduction"><h2 id="deduction">Why it works</h2><p>Look at row five on its own. Both middle arrangements meet the count and avoid triples. The completed row acts like a crossed-out answer in the margin. It takes away one arrangement, which fixes both squares in a single deduction.</p>
+ <p>Try the same scan down two columns. Comparing just their first few squares is risky. Cover the two holes with your fingers and check <em>every other position</em> before ruling out the duplicate.</p></section>
+    <section class="nexus-related" aria-labelledby="related"><h2 id="related">Try the next board</h2>
+      <nav class="nexus-links" aria-label="More Games Nexus puzzles"><a href="/">Play Takuzu</a><a href="https://freenonograms.com/field-notes/">Try a Nonograms line deduction</a><a href="https://freekillersudoku.radicchio.page/field-notes.html">Read a Killer Sudoku cage</a><a href="https://ruedoku.com/game-nexus/index.html">Explore all six Games Nexus games</a></nav>
+    </section>
+  </article></main>
+  <script type="module" src="/game-nexus/position.js"></script>
+</body></html>

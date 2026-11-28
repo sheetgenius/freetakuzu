@@ -19,13 +19,7 @@
   <link rel="canonical" href="https://freetakuzu.com/strategies">
 
   <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-NDZRH5QDQP"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-NDZRH5QDQP');
-  </script>
+  <script src="/analytics.js" defer></script>
 
   <script type="application/ld+json">
   {
@@ -337,12 +331,15 @@
       .logo { font-size: 1.25rem; }
     }
   </style>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
 </head>
 <body>
 <div class="container">
   <header>
     <div class="logo"><a href="/" style="color:var(--accent);text-decoration:none;">Free Takuzu</a></div>
     <div class="tagline">Binary logic puzzle — fill the grid with 0s and 1s</div>
+  <label class="theme-label">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   </header>
 
   <div class="breadcrumb">
@@ -675,7 +672,7 @@
   <footer>
     <span>Free Takuzu &mdash; browser-based binary puzzle game</span>
     <span>Support: <a href="https://bitterdesk.com/">bitterdesk.com</a></span>
-  </footer>
+  <a href="/field-notes.html">Games Nexus · Field Notes</a></footer>
 </div>
 </body>
 </html>

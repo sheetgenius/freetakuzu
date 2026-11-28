@@ -44,12 +44,15 @@
     .cta { display:inline-block; margin-top:20px; background:var(--accent); color:var(--bg); padding:9px 18px; font-weight:700; }
     footer { margin-top:48px; padding-top:16px; border-top:1px solid var(--border); color:var(--muted); font-size:0.75rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
   </style>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
 </head>
 <body>
 <div class="container">
   <header>
     <div class="logo"><a href="/" style="color:var(--accent);text-decoration:none;">Free Takuzu</a></div>
     <div class="tagline">Binary logic puzzle - fill the grid with 0s and 1s</div>
+  <label class="theme-label">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   </header>
   <div class="breadcrumb"><a href="/">Home</a> / Takuzu vs Binairo</div>
   <h1>Takuzu vs Binairo: the same binary puzzle</h1>
@@ -72,7 +75,7 @@
   <footer>
     <span>Free Takuzu - browser-based binary puzzle game</span>
     <span>Support: <a href="https://bitterdesk.com/">bitterdesk.com</a></span>
-  </footer>
+  <a href="/field-notes.html">Games Nexus · Field Notes</a></footer>
 </div>
 </body>
 </html>

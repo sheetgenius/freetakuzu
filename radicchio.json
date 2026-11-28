@@ -10,7 +10,13 @@
     "og.png",
     "og.svg",
     "robots.txt",
-    "sitemap.xml"
+    "sitemap.xml",
+    "field-notes.html",
+    "theme.js",
+    "game-nexus/field-notes.css",
+    "game-nexus/position.js",
+    "appearance.css",
+    "analytics.js"
   ],
   "hostname": "freetakuzu.com",
   "site_id": 38,

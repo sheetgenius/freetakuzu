@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f9f7f2, #191816);
+  --surface: light-dark(#fffdf8, #23221e);
+  --surface-strong: light-dark(#eee5d2, #353027);
+  --border: light-dark(#d5cdbf, #484138);
+  --border-strong: light-dark(#928775, #8d8271);
+  --text: light-dark(#28261e, #f3eddf);
+  --muted: light-dark(#645f51, #c5baaa);
+  --accent: light-dark(#825407, #efc775);
+  --accent-strong: light-dark(#684300, #f1cc85);
+  --accent-ink: light-dark(#fffaf0, #342507);
+  --zero: light-dark(#355e74, #b4d4e6);
+  --green: light-dark(#27623d, #93d7a6);
+  --red: light-dark(#9c2927, #ffada8);
+  --surface-2: var(--surface-strong); --border-2: var(--border-strong); --accent-dim: var(--accent);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+.theme-label { display: inline-flex; align-items: center; gap: .45rem; font: 600 .78rem/1.2 system-ui, sans-serif; color: var(--muted); }
+.theme-label select { color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); min-height: 42px; border-radius: 16px; padding: 0 .5rem; font: inherit; }
+:where(a,summary,button,select):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+html { scroll-padding-top: 1rem; }
