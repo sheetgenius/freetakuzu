@@ -27,6 +27,9 @@ const style = `
     .board { display:grid; grid-template-columns:minmax(1.15rem,auto) repeat(var(--cols),minmax(0,1fr)); gap:2px; max-width:var(--board-width); width:100%; margin:auto; align-items:stretch; }
     .axis { display:grid; place-items:center; font-size:clamp(.7rem,2.3vw,.88rem); font-weight:620; overflow-wrap:anywhere; text-align:center; }
     .cell { box-sizing:border-box; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; font:650 clamp(.9rem,3.9vw,1.45rem)/1 system-ui,sans-serif; border:1px solid light-dark(#bccbc0,#476050); border-radius:4px; background:light-dark(#fcfdf8,#23392c); color:inherit; }
+    .cell.box-column { border-inline-start:2px solid light-dark(#567365,#98b5a3); }
+    .cell.box-row { border-block-start:2px solid light-dark(#567365,#98b5a3); }
+    .clue { font-weight:800; background:light-dark(#e1eadc,#314638); }
     button.cell { position:relative; border:2px solid light-dark(#2e7155,#9bdfb8); background:light-dark(#d5ebdc,#304f3d); color:light-dark(#18472d,#d9f6e2); cursor:pointer; }
     button.cell.empty::after { content:'·'; font-size:1.55rem; line-height:1; }
     button.cell:hover { box-shadow:inset 0 0 0 2px currentColor; }
@@ -55,7 +58,7 @@ class NexusPosition extends HTMLElement {
         this.observer?.disconnect();
         let config;
         try { config = JSON.parse(this.dataset.position || this.querySelector('script').textContent); } catch { return; }
-        const { rows, columns, cells, choices, caption } = config;
+        const { rows, columns, cells, choices, caption, boxSize, clueHighlights = [] } = config;
         if (!rows?.length || !columns?.length || cells?.length !== rows.length * columns.length || !choices?.length) return;
         const root = this.attachShadow({ mode: 'open' });
         const styles = element('style', style);
@@ -76,7 +79,11 @@ class NexusPosition extends HTMLElement {
         const tiles = [];
         const alternatives = new Map();
         const options = new Map(choices.map(c => [c.index, c]));
-        const coord = index => columns[index % columns.length] + String(rows[Math.floor(index / columns.length)]);
+        const coord = index => {
+            const x = index % columns.length;
+            const y = Math.floor(index / columns.length);
+            return boxSize ? `Row ${y + 1}, column ${x + 1}` : columns[x] + String(rows[y]);
+        };
         function paint(node, value) {
             node.replaceChildren();
             node.classList.toggle('empty', !value);
@@ -112,6 +119,9 @@ class NexusPosition extends HTMLElement {
                 const i = y * columns.length + x;
                 const opt = options.get(i);
                 const node = element(opt ? 'button' : 'span', undefined, 'cell');
+                if (boxSize && x > 0 && x % boxSize === 0) node.classList.add('box-column');
+                if (boxSize && y > 0 && y % boxSize === 0) node.classList.add('box-row');
+                if (clueHighlights.includes(i)) node.classList.add('clue');
                 if (opt) {
                     node.type = 'button';
                     node.dataset.square = i;
@@ -131,8 +141,9 @@ class NexusPosition extends HTMLElement {
         if (columns.length >= 7) {
             const actions = element('div', undefined, 'choices');
             for (const opt of choices) {
-                const button = element('button', opt.label);
+                const button = element('button', opt.shortLabel ?? opt.label);
                 button.type = 'button';
+                if (opt.shortLabel) button.setAttribute('aria-label', opt.label);
                 button.addEventListener('click', () => tryMove(opt));
                 alternatives.set(opt, button);
                 actions.append(button);
