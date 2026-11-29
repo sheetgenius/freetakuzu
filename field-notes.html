@@ -68,7 +68,8 @@
       "index": 9,
       "label": "D5",
       "correct": false,
-      "feedback": "With 1 at D5, C5 must be 0. Read the rows left to right. They would both be 010110."
+      "feedback": "With 1 at D5, C5 must be 0. Read the rows left to right. They would both be 010110.",
+      "marks": {"8": "0", "9": "1"}
     }
   ]
 }</script></nexus-position>
@@ -76,9 +77,39 @@
     </section>
     <section aria-labelledby="deduction"><h2 id="deduction">Why it works</h2><p>Look at row five on its own. Both middle arrangements meet the count and avoid triples. The completed row acts like a crossed-out answer in the margin. It takes away one arrangement, which fixes both squares in a single deduction.</p>
  <p>Try the same scan down two columns. Comparing just their first few squares is risky. Cover the two holes with your fingers and check <em>every other position</em> before ruling out the duplicate.</p></section>
+    <section aria-labelledby="column-study">
+      <h2 id="column-study">Turn the deduction sideways</h2>
+      <p>By October 2010 the Dutch publisher Keesing had put out seven issues of binary puzzles. Jan Lam reported that milestone in the World Puzzle Federation newsletter. On page 16 a binary grid sits beside a Sudoku variation. The Sudoku has clues outside its border. In the binary puzzle, a finished column can be the clue you need. <a href="https://worldpuzzle.org/wp-content/uploads/2024/02/WPF-Newsletter-2010-15.pdf#page=16">Jan Lam’s report and the two grids (PDF, p. 16)</a></p>
+      <p>Try it on this six-by-six we made. Read column B from top to bottom. Now read E. The gaps at E3 and E4 need one of each digit. Which square gets the 1?</p>
+      <div id="column-position"><script type="application/json">{
+        "caption": "Place the 1 in column E.",
+        "rows": ["1","2","3","4","5","6"], "columns": ["A","B","C","D","E","F"],
+        "choices": [
+          {"index":16,"label":"E3","correct":false,"feedback":"E now reads 011010, exactly like B. Each column has three ones, but the pair cannot both stay.","marks":{"16":"1","22":"0"}},
+          {"index":22,"label":"E4","correct":true,"feedback":"E reads 010110. Compare it with B, 011010. The third and fourth digits trade places, so both columns can stay.","marks":{"16":"0","22":"1"}}
+        ]
+      }</script></div>
+      <noscript><p>Column B reads 011010 and E reads 01__10. Putting 1 at E4 and 0 at E3 gives E its own pattern.</p></noscript>
+      <p>Those two digits open up the rest of the board. <a href="/?position=twin-columns">Play this exact six-by-six</a> to finish it. You can come back to it between turns in your regular game.</p>
+    </section>
     <section class="nexus-related" aria-labelledby="related"><h2 id="related">Try the next board</h2>
       <nav class="nexus-links" aria-label="More Games Nexus puzzles"><a href="/">Play Takuzu</a><a href="https://freenonograms.com/field-notes/">Try a Nonograms line deduction</a><a href="https://freekillersudoku.radicchio.page/field-notes.html">Read a Killer Sudoku cage</a><a href="https://ruedoku.com/game-nexus/index.html">Explore all six Games Nexus games</a></nav>
     </section>
   </article></main>
-  <script type="module" src="/game-nexus/position.js"></script>
+  <script type="module">
+    import '/game-nexus/position.js';
+    const holder = document.getElementById('column-position');
+    try {
+      const {twinColumns} = await import('/field-position.js');
+      const config = holder.querySelector('script');
+      const position = JSON.parse(config.textContent);
+      position.cells = [...twinColumns.givens.join('')].map(value => value === '.' ? '' : value);
+      config.textContent = JSON.stringify(position);
+      const exercise = document.createElement('nexus-position');
+      exercise.append(config);
+      holder.replaceChildren(exercise);
+    } catch {
+      holder.textContent = 'Column B reads 011010. E reads 01__10. A one at E4 keeps the columns distinct.';
+    }
+  </script>
 </body></html>

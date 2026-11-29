@@ -955,6 +955,10 @@ const G = {
   selected: null  // index of keyboard-focused cell
 };
 
+const fieldRequested = new URLSearchParams(location.search).get('position') === 'twin-columns';
+const storageKey = fieldRequested ? 'takuzu-field-twin-columns-v1' : 'takuzu-board-v1';
+let fieldPosition;
+
 const CLUE_RATES = { easy: 0.62, medium: 0.48, hard: 0.36 };
 
 function targetClues(n, diff) {
@@ -975,7 +979,7 @@ function startGame({focusBoard = false} = {}) {
 
   // Yield to browser so the status message renders before synchronous generation blocks
   setTimeout(() => {
-    const result = buildPuzzle(G.n, targetClues(G.n, G.difficulty));
+    const result = fieldPosition || buildPuzzle(G.n, targetClues(G.n, G.difficulty));
     if (!result) { setStatus('Puzzle generation failed. Choose New puzzle to try again.', 'err'); document.getElementById('grid').setAttribute('aria-busy', 'false'); return; }
 
     G.grid = [...result.puzzle];
@@ -1016,7 +1020,7 @@ function syncResultControls() {
   for (const id of ['check-btn', 'hint-btn', 'solve-btn', 'clear-btn']) {
     document.getElementById(id).hidden = G.won;
   }
-  document.getElementById('new-btn').hidden = G.won;
+  document.getElementById('new-btn').hidden = G.won || fieldRequested;
   document.getElementById('play-again').hidden = !G.won;
   document.getElementById('restart-complete').hidden = !G.won;
   actions.querySelector('.next-game').hidden = !G.won;
@@ -1037,6 +1041,7 @@ function showResult() {
 }
 
 function puzzleLabel() {
+  if (fieldRequested) return '6×6 · Field Note';
   const difficulty = G.difficulty.charAt(0).toUpperCase() + G.difficulty.slice(1);
   return `${G.n}×${G.n} · ${difficulty}`;
 }
@@ -1104,6 +1109,7 @@ function updateCell(i) {
 }
 
 function renderGrid() {
+  document.querySelector('.actions').inert = false;
   stopEntryMotion();
   const n = G.n;
   if (boardCells.length !== n * n) {
@@ -1168,12 +1174,17 @@ function undo() {
   else { syncResultControls(); setStatus('Last change undone.'); }
 }
 
+function puzzleEventInfo() {
+  if (fieldRequested) return {board_size: 6, puzzle_type: 'field_note', position: 'twin-columns'};
+  return {board_size: G.n, difficulty: G.difficulty};
+}
+
 function firstMove() {
   G.lastInput = 'player';
   setStatus(puzzleLabel());
   if (!G.moved) {
     G.moved = true;
-    window.gtag?.('event', 'game_first_move', { source: 'player', difficulty: G.difficulty, board_size: G.n });
+    window.gtag?.('event', 'game_first_move', { source: 'player', ...puzzleEventInfo() });
   }
 }
 
@@ -1228,7 +1239,7 @@ function checkWin() {
     G.won = true;
     if (!G.reportedWin && G.moved) {
       G.reportedWin = true;
-      window.gtag?.('event', 'puzzle_complete', { source: G.lastInput, difficulty: G.difficulty, board_size: G.n });
+      window.gtag?.('event', 'puzzle_complete', { source: G.lastInput, ...puzzleEventInfo() });
     }
     clearInterval(G.timerInterval);
     showResult();
@@ -1313,7 +1324,10 @@ document.querySelectorAll('.diff-btn').forEach(btn => {
   });
 });
 
-document.getElementById('play-again').addEventListener('click', () => startGame({focusBoard: true}));
+document.getElementById('play-again').addEventListener('click', () => {
+  if (fieldRequested) location.assign('/');
+  else startGame({focusBoard: true});
+});
 document.getElementById('restart-complete').addEventListener('click', () => { clearCells(); boardCells[G.clues.indexOf(false)]?.focus(); });
 document.getElementById('new-btn').addEventListener('click', startGame);
 document.getElementById('undo-btn').addEventListener('click', undo);
@@ -1359,18 +1373,20 @@ function saveSession() {
   if (document.getElementById('grid').getAttribute('aria-busy') === 'true') return;
   const { n, grid, solution, clues, difficulty, won, revealed, timer, moved, reportedWin, selected, history } = G;
   try {
-    sessionStorage.setItem('takuzu-board-v1', JSON.stringify({ n, grid, solution, clues, difficulty, won, revealed, timer, moved, reportedWin, selected, history }));
+    sessionStorage.setItem(storageKey, JSON.stringify({ n, grid, solution, clues, difficulty, won, revealed, timer, moved, reportedWin, selected, history }));
   } catch {}
 }
 
 function restoreSession() {
   let saved;
-  try { saved = JSON.parse(sessionStorage.getItem('takuzu-board-v1')); } catch {}
+  try { saved = JSON.parse(sessionStorage.getItem(storageKey)); } catch {}
   if (!saved || ![6, 8, 10].includes(saved.n) || !Object.hasOwn(CLUE_RATES, saved.difficulty)) return false;
   const {n, solution, grid, clues} = saved;
   if (![solution, grid, clues].every(items => Array.isArray(items) && items.length === n * n)) return false;
   if (!solution.every(v => v === 0 || v === 1) || !isValidComplete(solution, n)) return false;
   if (!clues.every(value => typeof value === 'boolean')) return false;
+  if (fieldRequested && (!fieldPosition || n !== 6 ||
+      !solution.every((v, i) => v === fieldPosition.solution[i] && clues[i] === (fieldPosition.puzzle[i] !== EMPTY)))) return false;
   const validGrid = value => Array.isArray(value) && value.length === n * n &&
     value.every((v, i) => [EMPTY, 0, 1].includes(v) && (!clues[i] || v === solution[i]));
   if (!validGrid(grid)) return false;
@@ -1409,8 +1425,38 @@ function restoreSession() {
 
 window.addEventListener('pagehide', saveSession);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveSession(); });
-if (!restoreSession()) startGame();
-applySquareSize();
+function openGame() {
+  if (!restoreSession()) startGame();
+  applySquareSize();
+}
+
+if (fieldRequested) {
+  document.querySelector('.actions').inert = true;
+  document.getElementById('page-title').textContent = 'Finish the twin columns';
+  const back = document.createElement('a');
+  back.href = '/field-notes.html#column-study';
+  back.textContent = 'Read the deduction again';
+  document.querySelector('.lede').replaceChildren('Complete this six-by-six from the Field Note. ', back, '.');
+  document.getElementById('play-again').textContent = 'Your regular game';
+  for (const control of document.querySelectorAll('.control-set, #new-btn')) control.hidden = true;
+  document.getElementById('status-msg').textContent = 'Opening the position…';
+  import('/field-position.js').then(({twinColumns}) => {
+    G.n = 6;
+    fieldPosition = {
+      puzzle: [...twinColumns.givens.join('')].map(v => v === '.' ? EMPTY : Number(v)),
+      solution: [...twinColumns.solution.join('')].map(Number)
+    };
+    openGame();
+  }).catch(() => {
+    document.getElementById('grid').setAttribute('aria-busy', 'false');
+    const retry = document.createElement('a');
+    retry.href = '/?position=twin-columns';
+    retry.textContent = 'Try opening the position again';
+    document.getElementById('status-msg').replaceChildren(retry);
+  });
+} else {
+  openGame();
+}
 
 </script>
 <script type="module" src="/game-nexus/position.js"></script>

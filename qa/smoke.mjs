@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { twinColumns } from "../field-position.js";
 
 const baseUrl = (process.env.BASE_URL || "https://freetakuzu.com").replace(/\/$/, "");
 const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(baseUrl);
@@ -61,6 +62,36 @@ for (const { canonical } of paths) {
 
 for (const file of ["radicchio.json", "ops/manifest.json"]) {
   JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+const fieldResponse = await fetch(baseUrl + "/field-notes.html");
+assert.equal(fieldResponse.status, 200);
+const article = await fieldResponse.text();
+assert.ok(article.includes('href="/?position=twin-columns"'), "exact practice board must be linked from the Field Note");
+const exercise = JSON.parse(article.match(/id="column-position"><script type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const lines = Array.from({ length: 64 }, (_, index) => index.toString(2).padStart(6, "0"))
+  .filter(line => !/000|111/.test(line) && line.split("1").length === 4);
+const answers = [];
+function completeRows(rows) {
+  const cols = Array.from({ length: 6 }, (_, col) => rows.map(row => row[col]).join(""));
+  if (!cols.every(col => lines.some(line => line.startsWith(col)))) return;
+  if (rows.length === 6) {
+    if (new Set(cols).size === 6) answers.push(rows);
+    return;
+  }
+  const givens = twinColumns.givens[rows.length];
+  for (const line of lines) {
+    if (!rows.includes(line) && [...givens].every((value, i) => value === "." || value === line[i])) completeRows([...rows, line]);
+  }
+}
+completeRows([]);
+assert.deepEqual(answers, [twinColumns.solution], "the authored board needs exactly its published answer");
+for (const choice of exercise.choices) {
+  const solution = answers[0].join("");
+  assert.equal(choice.correct, solution[choice.index] === "1", "article choice disagrees with the full board");
+  for (const [index, mark] of Object.entries(choice.marks)) {
+    assert.equal(mark === solution[index], choice.correct, "the advertised consequence disagrees with the board");
+  }
 }
 
 console.log("QA smoke passed");

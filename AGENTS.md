@@ -41,6 +41,8 @@ In Puzzle settings, Larger squares enlarges the board independently of the page.
 
 Finish a puzzle by entering the final digit. The completed grid, result, New puzzle and Try Nonograms should be readable in portrait and short landscape. Undo the winning entry and finish again. Also try Solve, open Field Notes and come back. The restored board should say “Solution revealed” and Undo should return to the previous position. Same-tab history retains the last 100 changes.
 
+The twin-columns Field Note and its exact playable board share the authored position in `field-position.js`. The link `/?position=twin-columns` keeps its own same-tab game and Undo history. Test returning to a partially played ordinary puzzle after finishing the study. The response smoke independently enumerates the authored board to verify its only solution and both article choices.
+
 ## Hosting
 
 - Domain: freetakuzu.com
