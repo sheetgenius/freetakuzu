@@ -35,6 +35,8 @@ Embed or link when:
 
 Enter the game from the Binary Puzzle or Binairo guide. Tap an editable square three times for 0, 1 and blank, then Undo. Only the digit being entered should briefly change size. With reduced motion the change is immediate. Check, Undo and keyboard navigation keep the same grid cells and focus target.
 
+With system forced colors, the grid lines should remain visible and fixed clues should be underlined. Check an incorrect entry for the corner × and its invalid accessibility state, then correct or undo it.
+
 In Puzzle settings, Larger squares enlarges the board independently of the page. On a small phone, swipe a 10×10 to its far corner, tap, and Undo. Check the same view after a Field Notes round trip, and confirm a hint or arrow key can bring an offscreen square into view.
 
 Finish a puzzle by entering the final digit. The completed grid, result, New puzzle and Try Nonograms should be readable in portrait and short landscape. Undo the winning entry and finish again. Also try Solve, open Field Notes and come back. The restored board should say “Solution revealed” and Undo should return to the previous position. Same-tab history retains the last 100 changes.

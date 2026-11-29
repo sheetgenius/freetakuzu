@@ -489,6 +489,24 @@
     @media(max-width:355px) { .wordmark-mark { display:none; } }
     .container { container: takuzu / inline-size; }
     .cell { line-height: 1; min-width: 0; }
+    .contrast-clues { display: none; }
+    @media (forced-colors: active) {
+      .shaded-clues { display: none; }
+      .contrast-clues { display: inline; }
+      #grid { gap: 0; }
+      .cell { position: relative; border-inline-end: 1px solid CanvasText; border-block-end: 1px solid CanvasText; }
+      .cell:last-child { border-inline-end: 0; }
+      #grid [role="row"]:last-child .cell { border-block-end: 0; }
+      .cell.clue > span { text-decoration: underline; text-underline-offset: .12em; }
+      .cell.err-cell::after {
+        content: "×";
+        position: absolute;
+        inset-block-start: 1px;
+        inset-inline-end: 2px;
+        font: 700 .65em/1 var(--sans);
+      }
+      .cell.selected { outline-color: Highlight; }
+    }
     .large-option {
       display: flex;
       align-items: center;
@@ -574,7 +592,7 @@
   <main>
     <section class="intro" aria-labelledby="page-title">
       <h1 id="page-title">Fill the grid. Keep every line unique.</h1>
-      <p class="lede">Tap an open square to cycle through 0, 1 and blank. Shaded digits are clues.</p>
+      <p class="lede">Tap an open square to cycle through 0, 1 and blank. <span class="shaded-clues">Shaded digits are clues.</span><span class="contrast-clues">Underlined digits are clues.</span></p>
     </section>
 
     <section class="game" aria-label="Takuzu game">
@@ -649,7 +667,7 @@
       <h2>How it works</h2>
       <div class="copy-grid">
         <div>
-          <p class="about-text"><strong>Tap an open square</strong> to cycle from blank to 0 to 1. The shaded squares are clues and do not change.</p>
+          <p class="about-text"><strong>Tap an open square</strong> to cycle from blank to 0 to 1. Clues stay fixed.</p>
           <p class="about-text"><strong>Check</strong> marks mistakes. <strong>Hint</strong> fills one square. <strong>Solve</strong> shows the answer. <strong>Clear</strong> removes your entries but keeps the same puzzle.</p>
         </div>
         <div>
@@ -1078,6 +1096,8 @@ function updateCell(i) {
   cell.classList.toggle('v1', value === 1);
   cell.classList.toggle('clue', G.clues[i]);
   cell.classList.toggle('err-cell', G.errors[i]);
+  if (G.errors[i]) cell.setAttribute('aria-invalid', 'true');
+  else cell.removeAttribute('aria-invalid');
   cell.setAttribute('aria-readonly', String(G.clues[i]));
   const valueLabel = digit || 'empty';
   cell.setAttribute('aria-label', `Row ${Math.floor(i / G.n) + 1}, column ${i % G.n + 1}: ${G.clues[i] ? 'clue ' : ''}${valueLabel}`);
