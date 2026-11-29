@@ -21,6 +21,18 @@ function element(tag, text, className) {
     if (className) node.className = className;
     return node;
 }
+function mapCages(cages, count) {
+    if (!Array.isArray(cages) || !cages.length) return null;
+    const byCell = Array(count).fill(null);
+    for (const cage of cages) {
+        if (!Number.isInteger(cage?.sum) || cage.sum < 1 || !Array.isArray(cage.cells) || !cage.cells.length) return null;
+        for (const index of cage.cells) {
+            if (!Number.isInteger(index) || index < 0 || index >= count || byCell[index]) return null;
+            byCell[index] = cage;
+        }
+    }
+    return byCell;
+}
 const style = `
     :host { display:block; color-scheme:inherit; font:1rem/1.5 system-ui,sans-serif; }
     * { box-sizing:border-box; }
@@ -34,6 +46,27 @@ const style = `
     .cell { box-sizing:border-box; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; font:650 clamp(.9rem,3.9vw,1.45rem)/1 system-ui,sans-serif; border:1px solid light-dark(#bccbc0,#476050); border-radius:4px; background:light-dark(#fcfdf8,#23392c); color:inherit; }
     .cell.box-column { border-inline-start:2px solid light-dark(#567365,#98b5a3); }
     .cell.box-row { border-block-start:2px solid light-dark(#567365,#98b5a3); }
+    .cages { gap:0; }
+    .cages .cell { position:relative; border-radius:0; }
+    .cages .cell.box-row { border-block-start:3px solid currentColor; }
+    .cages .cell.box-column { border-inline-start:3px solid currentColor; }
+    .cages .outlined::before { content:''; position:absolute; inset:0; border:0 dashed currentColor; pointer-events:none; }
+    .cages .cage-top::before { top:3px; border-top-width:1px; }
+    .cages .cage-bottom::before { bottom:3px; border-bottom-width:1px; }
+    .cages .cage-left::before { left:3px; border-left-width:1px; }
+    .cages .cage-right::before { right:3px; border-right-width:1px; }
+    .cage-total { position:absolute; top:3px; left:4px; padding:0 2px; background:inherit; font:700 clamp(.78rem,2.8vw,.9rem)/1.05 system-ui,sans-serif; }
+    .cages .unrelated { border:0; background:transparent; }
+    .cages button.cell { border-width:1px; border-color:light-dark(#bccbc0,#476050); }
+    .cages button.cell.empty::after { content:''; width:.78rem; height:.78rem; border:2px solid currentColor; border-radius:50%; background:currentColor; }
+    .cages button.confirmed::after { content:'✓'; position:absolute; right:4px; bottom:3px; font:.78rem/1 system-ui,sans-serif; }
+    @media (prefers-reduced-motion: no-preference) {
+        .cages button.confirmed::after { animation:mark-correct 130ms ease-out; }
+        @keyframes mark-correct { from { transform:scale(.7); } to { transform:scale(1); } }
+    }
+    .feedback-space { display:grid; }
+    .feedback-space > p { grid-area:1/1; }
+    .feedback-space [aria-hidden] { visibility:hidden; }
     .clue { font-weight:800; background:light-dark(#e1eadc,#314638); }
     button.cell { position:relative; border:2px solid light-dark(#2e7155,#9bdfb8); background:light-dark(#d5ebdc,#304f3d); color:light-dark(#18472d,#d9f6e2); cursor:pointer; }
     button.cell.empty::after { content:'·'; font-size:1.55rem; line-height:1; }
@@ -72,10 +105,13 @@ class NexusPosition extends HTMLElement {
         title.id = 'prompt';
         card.setAttribute('aria-labelledby', title.id);
         const board = element('div', undefined, 'board');
+        const byCell = mapCages(config.cages, cells.length);
+        if (byCell) board.classList.add('cages');
         board.style.setProperty('--cols', columns.length);
         board.style.setProperty('--board-width', (columns.length * 3.2 + 2.6) + 'rem');
         board.append(element('span'));
         for (const c of columns) board.append(element('span', c, 'axis'));
+        const prompt = byCell ? 'Choose a square marked with a dot.' : 'Choose an outlined square to try the position.';
         const feedback = element('p', '', 'feedback');
         feedback.setAttribute('role', 'status');
         const reset = element('button', 'Reset position', 'reset');
@@ -103,6 +139,12 @@ class NexusPosition extends HTMLElement {
             tiles.forEach((tile, i) => {
                 const value = choice?.marks?.[i] ?? cells[i];
                 paint(tile, value);
+                const cage = byCell?.[i];
+                if (cage && i === Math.min(...cage.cells)) {
+                    const sum = element('span', String(cage.sum), 'cage-total');
+                    sum.setAttribute('aria-hidden', 'true');
+                    tile.append(sum);
+                }
                 tile.classList.toggle('changed', value !== cells[i]);
                 if (windows) tile.classList.toggle('lit', value === '■');
                 const option = options.get(i);
@@ -110,11 +152,14 @@ class NexusPosition extends HTMLElement {
                     tile.setAttribute('aria-label', choice ? coord(i) + ', ' + cellText(value, windows) + '. Try this choice from the start' : option.label);
                     tile.setAttribute('aria-pressed', String(option === choice));
                     tile.classList.toggle('chosen', option === choice);
+                    if (byCell) tile.classList.toggle('confirmed', option === choice && choice.correct);
                 } else tile.setAttribute('aria-label', coord(i) + ', ' + cellText(value, windows));
+                if (cage) tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', cage sum ' + cage.sum);
+                else if (byCell && !option && !value) tile.setAttribute('aria-label', coord(i) + ', outside the outlined cages');
             });
             for (const [opt, button] of alternatives) button.setAttribute('aria-pressed', String(opt === choice));
             reset.disabled = !choice;
-            feedback.textContent = choice ? choice.feedback : 'Choose an outlined square to try the position.';
+            feedback.textContent = choice ? choice.feedback : prompt;
         }
         function tryMove(option) {
             render(option);
@@ -126,6 +171,14 @@ class NexusPosition extends HTMLElement {
                 const i = y * columns.length + x;
                 const opt = options.get(i);
                 const node = element(opt ? 'button' : 'span', undefined, 'cell');
+                const cage = byCell?.[i];
+                if (cage) {
+                    node.classList.add('outlined');
+                    if (y === 0 || byCell[i - columns.length] !== cage) node.classList.add('cage-top');
+                    if (byCell[i + columns.length] !== cage) node.classList.add('cage-bottom');
+                    if (x === 0 || byCell[i - 1] !== cage) node.classList.add('cage-left');
+                    if (x === columns.length - 1 || byCell[i + 1] !== cage) node.classList.add('cage-right');
+                } else if (byCell && !opt && !cells[i]) node.classList.add('unrelated');
                 if (boxSize && x > 0 && x % boxSize === 0) node.classList.add('box-column');
                 if (boxSize && y > 0 && y % boxSize === 0) node.classList.add('box-row');
                 if (clueHighlights.includes(i)) node.classList.add('clue');
@@ -157,7 +210,17 @@ class NexusPosition extends HTMLElement {
             }
             card.append(actions);
         }
-        card.append(feedback, reset);
+        if (byCell) {
+            const space = element('div', undefined, 'feedback-space');
+            space.append(feedback);
+            for (const message of [prompt, ...choices.map(c => c.feedback)]) {
+                const measure = element('p', message, 'feedback');
+                measure.setAttribute('aria-hidden', 'true');
+                space.append(measure);
+            }
+            card.append(space);
+        } else card.append(feedback);
+        card.append(reset);
         root.append(styles, card);
         render(null);
         // Only count a reader who actually reaches the interactive position.
