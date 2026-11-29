@@ -60,9 +60,12 @@ for (const { canonical } of paths) {
   assert.ok(sitemap.includes(canonical), `sitemap missing ${canonical}`);
 }
 
-for (const file of ["radicchio.json", "ops/manifest.json"]) {
-  JSON.parse(fs.readFileSync(file, "utf8"));
-}
+const publishedFiles = JSON.parse(fs.readFileSync("radicchio.json", "utf8")).files;
+assert.ok(publishedFiles.includes("field-position.js"), "the named puzzle must be in the published files");
+JSON.parse(fs.readFileSync("ops/manifest.json", "utf8"));
+const positionModule = await fetch(baseUrl + "/field-position.js");
+assert.equal(positionModule.status, 200, "the shared position must be available from the published site");
+assert.match(positionModule.headers.get("content-type") || "", /javascript/i);
 
 const fieldResponse = await fetch(baseUrl + "/field-notes.html");
 assert.equal(fieldResponse.status, 200);
