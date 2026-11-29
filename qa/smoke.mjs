@@ -35,6 +35,7 @@ assert.match(rootHtml, /<h1 id="page-title">Fill the grid\. Keep every line uniq
 assert.match(rootHtml, /href="\/appearance\.css"/, "root missing shared theme");
 assert.match(rootHtml, /href="\/field-notes\.html"/, "root missing playable field note");
 assert.match(rootHtml, /aria-label="8 by 8 Takuzu grid" aria-busy="true"/, "root missing accessible game state");
+assert.match(rootHtml, /type="checkbox" id="large-squares"/, "puzzle settings need a larger touch target option");
 assert.match(rootHtml, /id="play-again"[^>]*hidden>New puzzle</, "finished board needs an in-place next puzzle");
 assert.match(rootHtml, /class="next-game" href="https:\/\/freenonograms\.com\/"[^>]*hidden/, "finished board needs its related picture puzzle");
 assert.match(rootHtml, /https:\/\/company\.sheetgenius\.com\//, "root missing SheetGenius attribution");
