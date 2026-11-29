@@ -8,7 +8,9 @@ function measure(name, details = {}) {
 function articleEvent(name, details = {}) {
     measure(name, { lesson: location.pathname.replace(/\/$/, ''), ...details });
 }
-function cellText(value) {
+function cellText(value, windows) {
+    if (windows && value === '■') return 'lit window';
+    if (windows && value === '·') return 'dark window';
     if (value === '●') return 'black disc';
     if (value === '○') return 'white disc';
     return value || 'empty';
@@ -25,6 +27,9 @@ const style = `
     .card { padding:clamp(12px,3.5vw,25px); border:1px solid light-dark(#b9cdbf,#425b4e); border-radius:18px; background:light-dark(#eff4ee,#1c2d25); color:light-dark(#193428,#edf5ee); }
     .caption { margin:0 0 1rem; font-size:1.02rem; font-weight:680; text-wrap:pretty; }
     .board { display:grid; grid-template-columns:minmax(1.15rem,auto) repeat(var(--cols),minmax(0,1fr)); gap:2px; max-width:var(--board-width); width:100%; margin:auto; align-items:stretch; }
+    @media (forced-colors: none) {
+        :host([appearance="windows"]) .cell.lit { background:light-dark(#e2a255,#f1c47d); color:transparent; }
+    }
     .axis { display:grid; place-items:center; font-size:clamp(.7rem,2.3vw,.88rem); font-weight:620; overflow-wrap:anywhere; text-align:center; }
     .cell { box-sizing:border-box; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; font:650 clamp(.9rem,3.9vw,1.45rem)/1 system-ui,sans-serif; border:1px solid light-dark(#bccbc0,#476050); border-radius:4px; background:light-dark(#fcfdf8,#23392c); color:inherit; }
     .cell.box-column { border-inline-start:2px solid light-dark(#567365,#98b5a3); }
@@ -76,6 +81,7 @@ class NexusPosition extends HTMLElement {
         const reset = element('button', 'Reset position', 'reset');
         reset.type = 'button';
         reset.disabled = true;
+        const windows = this.getAttribute('appearance') === 'windows';
         const tiles = [];
         const alternatives = new Map();
         const options = new Map(choices.map(c => [c.index, c]));
@@ -98,12 +104,13 @@ class NexusPosition extends HTMLElement {
                 const value = choice?.marks?.[i] ?? cells[i];
                 paint(tile, value);
                 tile.classList.toggle('changed', value !== cells[i]);
+                if (windows) tile.classList.toggle('lit', value === '■');
                 const option = options.get(i);
                 if (option) {
-                    tile.setAttribute('aria-label', choice ? coord(i) + ', ' + cellText(value) + '. Try this choice from the start' : option.label);
+                    tile.setAttribute('aria-label', choice ? coord(i) + ', ' + cellText(value, windows) + '. Try this choice from the start' : option.label);
                     tile.setAttribute('aria-pressed', String(option === choice));
                     tile.classList.toggle('chosen', option === choice);
-                } else tile.setAttribute('aria-label', coord(i) + ', ' + cellText(value));
+                } else tile.setAttribute('aria-label', coord(i) + ', ' + cellText(value, windows));
             });
             for (const [opt, button] of alternatives) button.setAttribute('aria-pressed', String(opt === choice));
             reset.disabled = !choice;
