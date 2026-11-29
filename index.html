@@ -459,7 +459,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition-duration: 0.01ms !important; }
+      *, *::before, *::after { transition: none !important; }
     }
     .masthead { gap: .6rem; }
     .masthead nav { gap: .75rem; align-items: center; }
@@ -923,54 +923,76 @@ function puzzleLabel() {
 // GRID RENDERING
 // ===========================
 
-function renderGrid(focusCell = false) {
-  const { n, grid, clues, errors } = G;
-  const el = document.getElementById('grid');
-  el.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
-  el.setAttribute('aria-label', `${n} by ${n} Takuzu grid`);
-  el.innerHTML = '';
+const boardElement = document.getElementById('grid');
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let boardCells = [];
+let entryMotion;
 
-  const first = G.selected ?? clues.indexOf(false);
-  let rowElement;
-  for (let i = 0; i < n * n; i++) {
-    if (i % n === 0) {
-      rowElement = document.createElement('div');
-      rowElement.setAttribute('role', 'row');
-      rowElement.style.display = 'contents';
-      el.appendChild(rowElement);
-    }
-    const cell = document.createElement('div');
-    cell.className = 'cell';
-    cell.setAttribute('role', 'gridcell');
+function stopEntryMotion() {
+  entryMotion?.cancel();
+  entryMotion = undefined;
+}
+motionPreference.addEventListener('change', stopEntryMotion);
 
-    const v = grid[i];
-    if (v === 0) cell.classList.add('v0');
-    if (v === 1) cell.classList.add('v1');
-    if (clues[i]) cell.classList.add('clue');
-    if (errors[i]) cell.classList.add('err-cell');
-    if (i === G.selected) cell.classList.add('selected');
-    if (v !== EMPTY) cell.textContent = v;
-
-    const row = Math.floor(i / n) + 1;
-    const column = (i % n) + 1;
-    const value = v === EMPTY ? 'empty' : String(v);
-    cell.setAttribute('aria-label', `Row ${row}, column ${column}: ${clues[i] ? `clue ${value}` : value}`);
-    cell.setAttribute('aria-readonly', clues[i] ? 'true' : 'false');
-
-    cell.dataset.i = i;
-    cell.tabIndex = i === first ? 0 : -1;
-    cell.addEventListener('focus', () => {
-      const previous = el.querySelector('[tabindex="0"]');
-      if (previous) previous.tabIndex = -1;
-      el.querySelector('.selected')?.classList.remove('selected');
-      G.selected = i;
-      cell.tabIndex = 0;
-      cell.classList.add('selected');
-    });
-    if (!clues[i]) cell.addEventListener('click', () => onCellClick(i));
-    rowElement.appendChild(cell);
+function selectCell(i) {
+  const previous = boardElement.querySelector('[tabindex="0"]');
+  if (previous && previous !== boardCells[i]) {
+    previous.tabIndex = -1;
+    previous.classList.remove('selected');
   }
-  if (focusCell && first >= 0) el.querySelector(`[data-i="${first}"]`).focus({preventScroll:true});
+  G.selected = i;
+  boardCells[i].tabIndex = 0;
+  boardCells[i].classList.add('selected');
+}
+
+function updateCell(i) {
+  const cell = boardCells[i];
+  const value = G.grid[i];
+  const digit = value === EMPTY ? '' : String(value);
+  if (cell.firstChild.textContent !== digit) cell.firstChild.textContent = digit;
+  cell.classList.toggle('v0', value === 0);
+  cell.classList.toggle('v1', value === 1);
+  cell.classList.toggle('clue', G.clues[i]);
+  cell.classList.toggle('err-cell', G.errors[i]);
+  cell.setAttribute('aria-readonly', String(G.clues[i]));
+  const valueLabel = digit || 'empty';
+  cell.setAttribute('aria-label', `Row ${Math.floor(i / G.n) + 1}, column ${i % G.n + 1}: ${G.clues[i] ? 'clue ' : ''}${valueLabel}`);
+}
+
+function renderGrid() {
+  stopEntryMotion();
+  const n = G.n;
+  if (boardCells.length !== n * n) {
+    boardCells = [];
+    const rows = document.createDocumentFragment();
+    for (let r = 0; r < n; r++) {
+      const row = document.createElement('div');
+      row.setAttribute('role', 'row');
+      row.style.display = 'contents';
+      rows.append(row);
+      for (let c = 0; c < n; c++) {
+        const i = r * n + c;
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.setAttribute('role', 'gridcell');
+        cell.dataset.i = i;
+        cell.append(document.createElement('span'));
+        cell.addEventListener('focus', () => selectCell(i));
+        cell.addEventListener('click', () => { if (!G.clues[i]) onCellClick(i); });
+        row.append(cell);
+        boardCells.push(cell);
+      }
+    }
+    boardElement.replaceChildren(rows);
+    boardElement.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+    boardElement.setAttribute('aria-label', `${n} by ${n} Takuzu grid`);
+  }
+  const tabStop = G.selected ?? G.clues.indexOf(false);
+  boardCells.forEach((cell, i) => {
+    updateCell(i);
+    cell.tabIndex = i === tabStop ? 0 : -1;
+    cell.classList.toggle('selected', i === G.selected);
+  });
 }
 
 function remember() {
@@ -1008,16 +1030,28 @@ function firstMove() {
   }
 }
 
-function onCellClick(idx) {
-  if (G.won) return;
+function enterDigit(idx, value) {
+  if (G.won || G.clues[idx] || G.grid[idx] === value) return;
   remember();
   firstMove();
-  G.selected = idx;
-  const v = G.grid[idx];
-  G.grid[idx] = v === EMPTY ? 0 : v === 0 ? 1 : EMPTY;
+  stopEntryMotion();
+  selectCell(idx);
+  G.grid[idx] = value;
   G.errors[idx] = false;
-  renderGrid(true);
+  updateCell(idx);
+  boardCells[idx].focus({preventScroll: true});
+  if (value !== EMPTY && !motionPreference.matches) {
+    entryMotion = boardCells[idx].firstChild.animate([
+      { transform: 'scale(.88)', opacity: .72 },
+      { transform: 'scale(1)', opacity: 1 }
+    ], {duration: 120, easing: 'ease-out'});
+  }
   checkWin();
+}
+
+function onCellClick(idx) {
+  const value = G.grid[idx];
+  enterDigit(idx, value === EMPTY ? 0 : value === 0 ? 1 : EMPTY);
 }
 
 // ===========================
@@ -1067,7 +1101,7 @@ function giveHint() {
   const idx = empties[Math.floor(Math.random() * empties.length)];
   G.grid[idx] = G.solution[idx];
   G.selected = idx;
-  setStatus(`Hint placed ${G.grid[idx]} in row ${Math.floor(idx / G.n) + 1}, column ${idx % G.n + 1}.`);
+  setStatus(`Row ${Math.floor(idx / G.n) + 1}, column ${idx % G.n + 1} gets ${G.grid[idx]}.`);
   renderGrid();
   checkWin();
 }
@@ -1152,8 +1186,7 @@ function moveSelection(dc, dr) {
   let col = G.selected !== null ? G.selected % n : 0;
   row = ((row + dr) + n) % n;
   col = ((col + dc) + n) % n;
-  G.selected = row * n + col;
-  renderGrid(true);
+  boardCells[row * n + col].focus({preventScroll: true});
 }
 
 document.getElementById('grid').addEventListener('keydown', (e) => {
@@ -1165,24 +1198,11 @@ document.getElementById('grid').addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!G.clues[G.selected]) onCellClick(G.selected);
   } else if (e.key === '0' || e.key === '1') {
-    if (G.selected === null || G.clues[G.selected]) return;
-    const val = Number(e.key);
     e.preventDefault();
-    if (G.grid[G.selected] === val) return;
-    remember();
-    firstMove();
-    G.grid[G.selected] = val;
-    G.errors[G.selected] = false;
-    renderGrid(true);
-    checkWin();
+    enterDigit(G.selected, Number(e.key));
   } else if (e.key === 'Backspace' || e.key === 'Delete') {
-    if (G.selected === null || G.clues[G.selected]) return;
     e.preventDefault();
-    if (G.grid[G.selected] === EMPTY) return;
-    remember();
-    G.grid[G.selected] = EMPTY;
-    G.errors[G.selected] = false;
-    renderGrid(true);
+    enterDigit(G.selected, EMPTY);
   } else if (e.key === 'ArrowRight') { moveSelection(1, 0); }
   else if (e.key === 'ArrowLeft')  { moveSelection(-1, 0); }
   else if (e.key === 'ArrowDown')  { moveSelection(0, 1); }
