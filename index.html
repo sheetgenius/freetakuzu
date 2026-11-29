@@ -487,6 +487,52 @@
       .masthead .theme-label { gap:0; }
     }
     @media(max-width:355px) { .wordmark-mark { display:none; } }
+    .container { container: takuzu / inline-size; }
+    .cell { line-height: 1; min-width: 0; }
+    [hidden] { display: none !important; }
+    .game[data-result="complete"] #grid { outline: 2px solid var(--green); outline-offset: -2px; }
+    #status-msg.win { font: 750 1rem/1.25 var(--sans); }
+    .actions.finished { grid-template-columns: minmax(44px, .65fr) minmax(0, 1.2fr) minmax(0, 1.35fr); }
+    .actions .next-game {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      padding: 2px 4px;
+      text-align: center;
+      font-size: .85rem;
+      line-height: 1.15;
+    }
+    .actions .play-again { background: var(--accent-strong); color: var(--accent-ink); }
+    @container takuzu (max-width: 15rem) {
+      .masthead, .masthead nav { flex-wrap: wrap; }
+      .game { display: flex; flex-direction: column; }
+      .game .grid-wrap { order: 1; }
+      .game .status-bar { order: 2; display: grid; grid-template-columns: 1fr; gap: 0; }
+      .game .settings { order: 4; }
+      .game .keyboard-hint { order: 5; }
+      .game .actions { order: 3; display: flex; flex-wrap: wrap; }
+      .game .actions > * { flex: 1 1 auto; width: auto; min-width: 44px; }
+    }
+    @media (orientation: landscape) and (min-width: 540px) and (max-height: 475px) {
+      .game {
+        display: grid;
+        grid-template-columns: clamp(240px, calc(100svh - 24px), 365px) minmax(0, 1fr);
+        align-content: start;
+        align-items: start;
+        gap: 5px 14px;
+        padding: 8px;
+      }
+      .game .grid-wrap { grid-column: 1; grid-row: 1 / span 4; margin: 0; }
+      .game .status-bar, .game .actions, .game .settings, .game .keyboard-hint {
+        grid-column: 2; width: 100%; margin: 0; min-width: 0;
+      }
+      .game .status-bar { grid-row: 1; flex-wrap: wrap; }
+      .game .actions { grid-row: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .game .actions.finished { grid-template-columns: minmax(44px, .75fr) minmax(0, 1.25fr); }
+      .game .actions.finished .next-game { grid-column: 1 / -1; }
+      .game .settings { grid-row: 3; }
+      .game .keyboard-hint { grid-row: 4; text-align: left; }
+    }
   </style>
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/appearance.css">
@@ -524,6 +570,8 @@
         <button type="button" id="hint-btn">Hint</button>
         <button type="button" id="solve-btn">Solve</button>
         <button type="button" id="clear-btn">Clear</button>
+        <button type="button" id="play-again" class="play-again" hidden>New puzzle</button>
+        <a class="next-game" href="https://freenonograms.com/" aria-label="Try Nonograms, a picture puzzle with row and column clues" hidden>Try Nonograms</a>
       </div>
 
       <details class="settings">
@@ -546,10 +594,12 @@
           </div>
         </fieldset>
         <button type="button" class="primary" id="new-btn">New puzzle</button>
+        <button type="button" id="restart-complete" hidden>Restart this puzzle</button>
       </div>
 
       </details>
-      <p class="keyboard-hint">Select an open square, then press <kbd>0</kbd> or <kbd>1</kbd>. Use arrow keys to move and Delete to clear.</p>
+      <p class="keyboard-hint" id="play-help">Select an open square, then press <kbd>0</kbd> or <kbd>1</kbd>. Use arrow keys to move and Delete to clear.</p>
+      <p class="keyboard-hint" id="finish-help" hidden>In Nonograms, row and column clues reveal a picture.</p>
     </section>
 
     <section class="section" id="rules">
@@ -851,6 +901,7 @@ const G = {
   solution: [],
   errors: [],   // boolean[]
   won: false,
+  revealed: false,
   difficulty: 'medium',
   timer: 0,
   timerInterval: null,
@@ -867,7 +918,7 @@ function targetClues(n, diff) {
   return Math.ceil(n * n * (CLUE_RATES[diff] || 0.48));
 }
 
-function startGame() {
+function startGame({focusBoard = false} = {}) {
   clearInterval(G.timerInterval);
   G.history = [];
   G.moved = false;
@@ -889,14 +940,13 @@ function startGame() {
     G.clues = result.puzzle.map(v => v !== EMPTY);
     G.errors = new Array(G.n * G.n).fill(false);
     G.won = false;
-
-    ['check-btn', 'hint-btn', 'solve-btn'].forEach(id => {
-      document.getElementById(id).disabled = false;
-    });
+    G.revealed = false;
+    syncResultControls();
 
     renderGrid();
     setStatus(puzzleLabel());
     document.getElementById('grid').setAttribute('aria-busy', 'false');
+    if (focusBoard) boardCells[G.clues.indexOf(false)]?.focus();
 
     G.timerInterval = setInterval(() => { G.timer++; updateTimer(); }, 1000);
   }, 0);
@@ -912,6 +962,29 @@ function setStatus(msg, cls) {
   const el = document.getElementById('status-msg');
   el.textContent = msg;
   el.className = cls || '';
+}
+
+function syncResultControls() {
+  const actions = document.querySelector('.actions');
+  actions.classList.toggle('finished', G.won);
+  const result = G.revealed === null ? 'finished' : G.revealed ? 'revealed' : 'complete';
+  document.querySelector('.game').dataset.result = G.won ? result : 'playing';
+  for (const id of ['check-btn', 'hint-btn', 'solve-btn', 'clear-btn']) {
+    document.getElementById(id).hidden = G.won;
+  }
+  document.getElementById('new-btn').hidden = G.won;
+  document.getElementById('play-again').hidden = !G.won;
+  document.getElementById('restart-complete').hidden = !G.won;
+  actions.querySelector('.next-game').hidden = !G.won;
+  document.getElementById('play-help').hidden = G.won;
+  document.getElementById('finish-help').hidden = !G.won;
+}
+
+function showResult() {
+  syncResultControls();
+  if (G.revealed === null) setStatus('Completed board.');
+  else if (G.revealed) setStatus('Solution revealed.');
+  else setStatus('✓ Puzzle complete', 'win');
 }
 
 function puzzleLabel() {
@@ -997,7 +1070,7 @@ function renderGrid() {
 
 function remember() {
   if (G.history.length >= 100) G.history.shift();
-  G.history.push({grid: [...G.grid], selected: G.selected, won: G.won, timer: G.timer});
+  G.history.push({grid: [...G.grid], selected: G.selected, won: G.won, revealed: G.revealed, timer: G.timer});
   document.getElementById('undo-btn').disabled = false;
 }
 
@@ -1008,6 +1081,7 @@ function undo() {
   G.grid = previous.grid;
   G.selected = previous.selected;
   G.won = previous.won;
+  G.revealed = previous.revealed;
   G.errors.fill(false);
   if (wasFinished !== G.won) {
     clearInterval(G.timerInterval);
@@ -1015,10 +1089,10 @@ function undo() {
     updateTimer();
     if (!G.won) G.timerInterval = setInterval(() => { G.timer++; updateTimer(); }, 1000);
   }
-  ['check-btn','hint-btn','solve-btn'].forEach(id => document.getElementById(id).disabled = G.won);
   document.getElementById('undo-btn').disabled = !G.history.length;
   renderGrid();
-  setStatus(G.won ? 'Completed board restored.' : 'Last change undone.');
+  if (G.won) showResult();
+  else { syncResultControls(); setStatus('Last change undone.'); }
 }
 
 function firstMove() {
@@ -1084,10 +1158,7 @@ function checkWin() {
       window.gtag?.('event', 'puzzle_complete', { source: G.lastInput, difficulty: G.difficulty, board_size: G.n });
     }
     clearInterval(G.timerInterval);
-    setStatus('Solved! \u2713', 'win');
-    ['check-btn', 'hint-btn', 'solve-btn'].forEach(id => {
-      document.getElementById(id).disabled = true;
-    });
+    showResult();
   }
 }
 
@@ -1113,10 +1184,8 @@ function solveAll() {
   G.won = true;
   clearInterval(G.timerInterval);
   renderGrid();
-  setStatus('Solution revealed. Undo to return to your puzzle.');
-  ['check-btn', 'hint-btn', 'solve-btn'].forEach(id => {
-    document.getElementById(id).disabled = true;
-  });
+  G.revealed = true;
+  showResult();
 }
 
 function clearCells() {
@@ -1127,10 +1196,6 @@ function clearCells() {
   }
   G.errors = new Array(G.n * G.n).fill(false);
   if (G.won) {
-    // Re-enable action buttons that were disabled on win/solve
-    ['check-btn', 'hint-btn', 'solve-btn'].forEach(id => {
-      document.getElementById(id).disabled = false;
-    });
     // Restart timer from zero
     clearInterval(G.timerInterval);
     G.timer = 0;
@@ -1138,6 +1203,8 @@ function clearCells() {
     G.timerInterval = setInterval(() => { G.timer++; updateTimer(); }, 1000);
   }
   G.won = false;
+  G.revealed = false;
+  syncResultControls();
   renderGrid();
   setStatus(puzzleLabel());
 }
@@ -1172,6 +1239,8 @@ document.querySelectorAll('.diff-btn').forEach(btn => {
   });
 });
 
+document.getElementById('play-again').addEventListener('click', () => startGame({focusBoard: true}));
+document.getElementById('restart-complete').addEventListener('click', () => { clearCells(); boardCells[G.clues.indexOf(false)]?.focus(); });
 document.getElementById('new-btn').addEventListener('click', startGame);
 document.getElementById('undo-btn').addEventListener('click', undo);
 document.getElementById('check-btn').addEventListener('click', checkBoard);
@@ -1212,9 +1281,9 @@ document.getElementById('grid').addEventListener('keydown', (e) => {
 // Keep the current puzzle in this tab when a player opens Field Notes.
 function saveSession() {
   if (document.getElementById('grid').getAttribute('aria-busy') === 'true') return;
-  const { n, grid, solution, clues, difficulty, won, timer, moved, reportedWin } = G;
+  const { n, grid, solution, clues, difficulty, won, revealed, timer, moved, reportedWin, selected, history } = G;
   try {
-    sessionStorage.setItem('takuzu-board-v1', JSON.stringify({ n, grid, solution, clues, difficulty, won, timer, moved, reportedWin }));
+    sessionStorage.setItem('takuzu-board-v1', JSON.stringify({ n, grid, solution, clues, difficulty, won, revealed, timer, moved, reportedWin, selected, history }));
   } catch {}
 }
 
@@ -1225,21 +1294,39 @@ function restoreSession() {
   const {n, solution, grid, clues} = saved;
   if (![solution, grid, clues].every(items => Array.isArray(items) && items.length === n * n)) return false;
   if (!solution.every(v => v === 0 || v === 1) || !isValidComplete(solution, n)) return false;
-  if (!grid.every((v,i) => [EMPTY,0,1].includes(v) && typeof clues[i] === 'boolean' && (!clues[i] || v === solution[i]))) return false;
+  if (!clues.every(value => typeof value === 'boolean')) return false;
+  const validGrid = value => Array.isArray(value) && value.length === n * n &&
+    value.every((v, i) => [EMPTY, 0, 1].includes(v) && (!clues[i] || v === solution[i]));
+  if (!validGrid(grid)) return false;
+  const selection = value => Number.isInteger(value) && value >= 0 && value < n * n ? value : null;
+  const time = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const isWon = values => values.every((v, i) => v === solution[i]);
+  // Older tabs saved the finished grid without its origin.
+  const wasRevealed = (won, flag) => won && (typeof flag === 'boolean' ? flag : null);
+  const won = isWon(grid);
+  const history = [];
+  if (Array.isArray(saved.history) && saved.history.length <= 100 && saved.history.every(step => step && validGrid(step.grid))) {
+    for (const step of saved.history) {
+      const complete = isWon(step.grid);
+      history.push({grid: step.grid, selected: selection(step.selected), won: complete,
+        revealed: wasRevealed(complete, step.revealed), timer: time(step.timer)});
+    }
+  }
   Object.assign(G, { n, solution, grid, clues, difficulty: saved.difficulty, moved: saved.moved === true,
-    reportedWin: saved.reportedWin === true, won: grid.every((v,i) => v === solution[i]),
-    timer: Number.isSafeInteger(saved.timer) && saved.timer >= 0 ? saved.timer : 0,
+    reportedWin: saved.reportedWin === true, revealed: wasRevealed(won, saved.revealed), won,
+    selected: selection(saved.selected), history, timer: time(saved.timer),
     errors: Array(n * n).fill(false) });
+  document.getElementById('undo-btn').disabled = !G.history.length;
   for (const button of document.querySelectorAll('.size-btn, .diff-btn')) {
     const active = button.dataset.size ? Number(button.dataset.size) === n : button.dataset.diff === G.difficulty;
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   }
-  ['check-btn', 'hint-btn', 'solve-btn'].forEach(id => { document.getElementById(id).disabled = G.won; });
   document.getElementById('grid').setAttribute('aria-busy', 'false');
   renderGrid();
   updateTimer();
-  setStatus(G.won ? 'Completed board' : puzzleLabel());
+  if (G.won) showResult();
+  else { syncResultControls(); setStatus(puzzleLabel()); }
   if (!G.won) G.timerInterval = setInterval(() => { G.timer++; updateTimer(); }, 1000);
   return true;
 }
