@@ -80,8 +80,17 @@ const style = `
     button:focus-visible { outline:3px solid light-dark(#914200,#ffbb77); outline-offset:2px; z-index:1; }
     button.chosen { outline:3px solid currentColor; outline-offset:-4px; }
     .changed { font-weight:800; background:light-dark(#cde4d2,#36533e); }
-    .disc { width:74%; height:74%; border:1.5px solid #253b32; border-radius:50%; }
-    .black { background:#182922; border-color:#81998b; } .white { background:#fffdf2; border-color:#8fa293; }
+    .disc { position:relative; width:74%; height:74%; transform-style:preserve-3d; transform:perspective(240px) rotateX(0deg); }
+    .disc.white { transform:perspective(240px) rotateX(180deg); }
+    .disc::before, .disc::after { content:''; position:absolute; inset:0; border-radius:50%; backface-visibility:hidden; }
+    .disc::before { background:#182922; border:1.5px solid #81998b; }
+    .disc::after { transform:rotateX(180deg); background:#fffdf2; border:1.5px solid #8fa293; }
+    @media (prefers-reduced-motion:no-preference) { .disc.turn { transition:transform 210ms cubic-bezier(.36,.08,.22,1); } }
+    .replay-option { display:inline-flex; align-items:center; gap:.45em; min-height:44px; font-size:.9rem; font-weight:650; cursor:pointer; }
+    .replay-option input { flex:none; width:1.12em; height:1.12em; margin:0; font:inherit; accent-color:light-dark(#246042,#abe5bc); }
+    .last-placement { position:relative; }
+    .last-placement::after { content:''; position:absolute; width:17%; aspect-ratio:1; border-radius:50%; background:#e5aa4f; border:1px solid #17241d; box-shadow:0 0 0 1px #fff; pointer-events:none; }
+    @media(forced-colors:active) { .last-placement::after { forced-color-adjust:none; background:Highlight; border-color:Canvas; } }
     .feedback { margin:.95rem 0 .35rem; font-size:.94rem; min-height:1.45em; }
     .reset { min-height:44px; padding:.4rem .9rem; border-radius:24px; border:1px solid currentColor; background:transparent; color:inherit; font:650 .87rem/1.25 system-ui,sans-serif; cursor:pointer; }
     .choices { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.85rem; justify-content:center; }
@@ -136,19 +145,36 @@ class NexusPosition extends HTMLElement {
             const y = Math.floor(index / columns.length);
             return boxSize ? `Row ${y + 1}, column ${x + 1}` : columns[x] + String(rows[y]);
         };
-        function paint(node, value) {
-            node.replaceChildren();
+        let selected = null;
+        const replay = config.beforeReplyLabel && choices.some(choice => choice.beforeReply) ? element('input') : null;
+        if (replay) {
+            replay.type = 'checkbox';
+            replay.addEventListener('change', () => render(selected, replay.checked, !replay.checked));
+        }
+        function paint(node, value, animate) {
             node.classList.toggle('empty', !value);
             if (value === '●' || value === '○') {
-                const disc = element('span', undefined, 'disc ' + (value === '●' ? 'black' : 'white'));
-                disc.setAttribute('aria-hidden', 'true');
-                node.append(disc);
+                let disc = node.firstElementChild;
+                const face = value === '●' ? 'black' : 'white';
+                if (!disc?.classList.contains('disc')) {
+                    disc = element('span', undefined, 'disc ' + face);
+                    disc.setAttribute('aria-hidden', 'true');
+                    node.replaceChildren(disc);
+                } else {
+                    disc.className = 'disc ' + face + (animate && !disc.classList.contains(face) ? ' turn' : '');
+                }
             } else node.textContent = value || '';
         }
-        function render(choice) {
+        function render(choice, before = false, animate = false) {
+            selected = choice;
+            const frame = before ? choice.beforeReply : choice;
+            if (replay) {
+                replay.disabled = !choice?.beforeReply;
+                replay.checked = before;
+            }
             tiles.forEach((tile, i) => {
-                const value = choice?.marks?.[i] ?? cells[i];
-                paint(tile, value);
+                const value = frame?.marks?.[i] ?? cells[i];
+                paint(tile, value, animate);
                 const cage = byCell?.[i];
                 if (cage && i === Math.min(...cage.cells)) {
                     const sum = element('span', String(cage.sum), 'cage-total');
@@ -156,6 +182,7 @@ class NexusPosition extends HTMLElement {
                     tile.append(sum);
                 }
                 tile.classList.toggle('changed', value !== cells[i]);
+                tile.classList.toggle('last-placement', frame?.lastIndex === i);
                 if (windows) tile.classList.toggle('lit', value === '■');
                 const option = options.get(i);
                 if (option) {
@@ -164,12 +191,13 @@ class NexusPosition extends HTMLElement {
                     tile.classList.toggle('chosen', option === choice);
                     if (byCell) tile.classList.toggle('confirmed', option === choice && choice.correct);
                 } else tile.setAttribute('aria-label', coord(i) + ', ' + cellText(value, windows));
+                if (frame?.lastIndex === i) tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', last placement');
                 if (cage) tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', cage sum ' + cage.sum);
                 else if (byCell && !option && !value) tile.setAttribute('aria-label', coord(i) + ', outside the outlined cages');
             });
             for (const [opt, button] of alternatives) button.setAttribute('aria-pressed', String(opt === choice));
             reset.disabled = !choice;
-            feedback.textContent = choice ? choice.feedback : prompt;
+            feedback.textContent = frame ? frame.feedback : prompt;
         }
         function tryMove(option) {
             render(option);
@@ -226,10 +254,15 @@ class NexusPosition extends HTMLElement {
         }
         const space = element('div', undefined, 'feedback-space');
         space.append(feedback);
-        for (const message of [prompt, ...choices.map(c => c.feedback)]) {
+        for (const message of [prompt, ...choices.flatMap(c => c.beforeReply ? [c.feedback, c.beforeReply.feedback] : [c.feedback])]) {
             const measure = element('p', message, 'feedback');
             measure.setAttribute('aria-hidden', 'true');
             space.append(measure);
+        }
+        if (replay) {
+            const option = element('label', undefined, 'replay-option');
+            option.append(replay, document.createTextNode(config.beforeReplyLabel));
+            card.append(option);
         }
         card.append(actions, space, reset);
         root.append(styles, card);
