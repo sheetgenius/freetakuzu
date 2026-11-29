@@ -38,12 +38,18 @@ const style = `
     * { box-sizing:border-box; }
     .card { padding:clamp(12px,3.5vw,25px); border:1px solid light-dark(#b9cdbf,#425b4e); border-radius:18px; background:light-dark(#eff4ee,#1c2d25); color:light-dark(#193428,#edf5ee); }
     .caption { margin:0 0 1rem; font-size:1.02rem; font-weight:680; text-wrap:pretty; }
-    .board { display:grid; grid-template-columns:minmax(1.15rem,auto) repeat(var(--cols),minmax(0,1fr)); gap:2px; max-width:var(--board-width); width:100%; margin:auto; align-items:stretch; }
+    .board-scroll { max-width:100%; overflow-x:auto; padding:4px; scroll-padding-inline:2.6rem 4px; }
+    .board-scroll:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
+    .scroll-tip { margin:0 0 .3rem; font-size:.85rem; }
+    .choices[hidden], .scroll-tip[hidden] { display:none; }
+    .board { display:grid; min-width:min-content; grid-template-columns:minmax(1.55rem,max-content) repeat(var(--cols),minmax(1.375rem,1fr)); gap:2px; max-width:var(--board-width); width:100%; margin:auto; align-items:stretch; }
     @media (forced-colors: none) {
         :host([appearance="windows"]) .cell.lit { background:light-dark(#e2a255,#f1c47d); color:transparent; }
     }
-    .axis { display:grid; place-items:center; font-size:clamp(.7rem,2.3vw,.88rem); font-weight:620; overflow-wrap:anywhere; text-align:center; }
-    .cell { box-sizing:border-box; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; font:650 clamp(.9rem,3.9vw,1.45rem)/1 system-ui,sans-serif; border:1px solid light-dark(#bccbc0,#476050); border-radius:4px; background:light-dark(#fcfdf8,#23392c); color:inherit; }
+    .axis { display:grid; place-items:center; font-size:clamp(.7rem,2.3vw,.88rem); font-weight:620; white-space:nowrap; text-align:center; }
+    .row-axis, .axis-corner { position:sticky; inset-inline-start:0; z-index:1; background:light-dark(#eff4ee,#1c2d25); }
+    .board-scroll[tabindex] :is(.row-axis,.axis-corner) { border-inline-end:1px solid light-dark(#a7baac,#607968); }
+    .cell { box-sizing:border-box; display:grid; align-self:center; place-items:center; width:100%; min-width:0; min-height:0; overflow:hidden; aspect-ratio:1; padding:0; font:650 clamp(.9rem,3.9vw,1.45rem)/1 system-ui,sans-serif; border:1px solid light-dark(#bccbc0,#476050); border-radius:4px; background:light-dark(#fcfdf8,#23392c); color:inherit; }
     .cell.box-column { border-inline-start:2px solid light-dark(#567365,#98b5a3); }
     .cell.box-row { border-block-start:2px solid light-dark(#567365,#98b5a3); }
     .cages { gap:0; }
@@ -69,7 +75,7 @@ const style = `
     .feedback-space [aria-hidden] { visibility:hidden; }
     .clue { font-weight:800; background:light-dark(#e1eadc,#314638); }
     button.cell { position:relative; border:2px solid light-dark(#2e7155,#9bdfb8); background:light-dark(#d5ebdc,#304f3d); color:light-dark(#18472d,#d9f6e2); cursor:pointer; }
-    button.cell.empty::after { content:'·'; font-size:1.55rem; line-height:1; }
+    button.cell.empty::after { content:''; width:24%; aspect-ratio:1; border-radius:50%; background:currentColor; pointer-events:none; }
     button.cell:hover { box-shadow:inset 0 0 0 2px currentColor; }
     button:focus-visible { outline:3px solid light-dark(#914200,#ffbb77); outline-offset:2px; z-index:1; }
     button.chosen { outline:3px solid currentColor; outline-offset:-4px; }
@@ -86,7 +92,11 @@ const style = `
 `;
 class NexusPosition extends HTMLElement {
     connectedCallback() {
-        if (this.shadowRoot) return;
+        if (this.shadowRoot) {
+            this.boardSize?.observe(this.shadowRoot.querySelector('.board-scroll'));
+            this.boardSize?.observe(this.shadowRoot.querySelector('.board'));
+            return;
+        }
         // Parser-inserted custom elements can connect before their JSON child is parsed.
         if (!this.dataset.position && !this.querySelector('script')) {
             this.observer ??= new MutationObserver(() => this.connectedCallback());
@@ -109,7 +119,7 @@ class NexusPosition extends HTMLElement {
         if (byCell) board.classList.add('cages');
         board.style.setProperty('--cols', columns.length);
         board.style.setProperty('--board-width', (columns.length * 3.2 + 2.6) + 'rem');
-        board.append(element('span'));
+        board.append(element('span', undefined, 'axis-corner'));
         for (const c of columns) board.append(element('span', c, 'axis'));
         const prompt = byCell ? 'Choose a square marked with a dot.' : 'Choose an outlined square to try the position.';
         const feedback = element('p', '', 'feedback');
@@ -166,7 +176,7 @@ class NexusPosition extends HTMLElement {
             articleEvent('lesson_attempt', { choice_index: option.index, correct: Boolean(option.correct) });
         }
         rows.forEach((row, y) => {
-            board.append(element('span', row, 'axis'));
+            board.append(element('span', row, 'axis row-axis'));
             columns.forEach((_, x) => {
                 const i = y * columns.length + x;
                 const opt = options.get(i);
@@ -196,33 +206,54 @@ class NexusPosition extends HTMLElement {
             tiles.find(t => t.tagName === 'BUTTON')?.focus({ preventScroll: true });
             articleEvent('lesson_reset');
         });
-        card.append(title, board);
-        // On a full-width game board the squares shrink on phones. Offer full-size controls too.
-        if (columns.length >= 7) {
-            const actions = element('div', undefined, 'choices');
-            for (const opt of choices) {
-                const button = element('button', opt.shortLabel ?? opt.label);
-                button.type = 'button';
-                if (opt.shortLabel) button.setAttribute('aria-label', opt.label);
-                button.addEventListener('click', () => tryMove(opt));
-                alternatives.set(opt, button);
-                actions.append(button);
-            }
-            card.append(actions);
+        const viewport = element('div', undefined, 'board-scroll');
+        const tip = element('p', 'Scroll across the board', 'scroll-tip');
+        tip.hidden = true;
+        viewport.append(board);
+        card.append(title, tip, viewport);
+
+        const actions = element('div', undefined, 'choices');
+        actions.setAttribute('role', 'group');
+        actions.setAttribute('aria-label', 'Position choices');
+        for (const opt of choices) {
+            const compact = rows.length === 1 ? columns[opt.index] : coord(opt.index);
+            const button = element('button', opt.shortLabel ?? (columns.length < 7 ? compact : opt.label));
+            button.type = 'button';
+            button.setAttribute('aria-label', opt.label);
+            button.addEventListener('click', () => tryMove(opt));
+            alternatives.set(opt, button);
+            actions.append(button);
         }
-        if (byCell) {
-            const space = element('div', undefined, 'feedback-space');
-            space.append(feedback);
-            for (const message of [prompt, ...choices.map(c => c.feedback)]) {
-                const measure = element('p', message, 'feedback');
-                measure.setAttribute('aria-hidden', 'true');
-                space.append(measure);
-            }
-            card.append(space);
-        } else card.append(feedback);
-        card.append(reset);
+        const space = element('div', undefined, 'feedback-space');
+        space.append(feedback);
+        for (const message of [prompt, ...choices.map(c => c.feedback)]) {
+            const measure = element('p', message, 'feedback');
+            measure.setAttribute('aria-hidden', 'true');
+            space.append(measure);
+        }
+        card.append(actions, space, reset);
         root.append(styles, card);
         render(null);
+
+        function sizeControls() {
+            const scrolls = viewport.scrollWidth > viewport.clientWidth + 1;
+            tip.hidden = !scrolls;
+            if (scrolls) {
+                viewport.tabIndex = 0;
+                viewport.setAttribute('role', 'region');
+                viewport.setAttribute('aria-label', 'Scrollable position');
+            } else {
+                viewport.removeAttribute('tabindex');
+                viewport.removeAttribute('role');
+                viewport.removeAttribute('aria-label');
+            }
+            const tile = tiles.find(node => node.tagName === 'BUTTON')?.getBoundingClientRect();
+            actions.hidden = columns.length < 7 && tile && tile.width >= 44 && tile.height >= 44;
+        }
+        sizeControls();
+        this.boardSize = new ResizeObserver(sizeControls);
+        this.boardSize.observe(viewport);
+        this.boardSize.observe(board);
         // Only count a reader who actually reaches the interactive position.
         const seen = new IntersectionObserver(entries => {
             if (entries.some(e => e.isIntersecting)) { articleEvent('lesson_open'); seen.disconnect(); }
@@ -230,7 +261,7 @@ class NexusPosition extends HTMLElement {
         seen.observe(this);
         this.seen = seen;
     }
-    disconnectedCallback() { this.observer?.disconnect(); this.seen?.disconnect(); }
+    disconnectedCallback() { this.observer?.disconnect(); this.seen?.disconnect(); this.boardSize?.disconnect(); }
 }
 if (!customElements.get('nexus-position')) {
     customElements.define('nexus-position', NexusPosition);
